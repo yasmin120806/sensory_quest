@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'socialchoices.dart';
+
 class Homepage extends StatefulWidget {
   const Homepage({super.key});
 
@@ -28,24 +30,33 @@ class _HomepageState extends State<Homepage> {
 
   @override
   Widget build(BuildContext context) {
+    final pages = [
+      _buildHomeContent(context), // 0 homepage
+      SocialChoicePage(), // 1 social choices
+    ];
+
     return Scaffold(
-      backgroundColor: Color(0xFFE1F5FE),
+      backgroundColor: const Color(0xFFE1F5FE),
       body: Stack(
-        fit:StackFit.expand,
+        fit: StackFit.expand,
         children: [
-          Image.asset("assets/images/1.png",
+          Image.asset(
+            "assets/images/1.png",
             fit: BoxFit.cover,
             filterQuality: FilterQuality.high,
           ),
           SafeArea(
-            child:_buildHomeContentManager(context),
+            child: PageView(
+              controller: _pageController,
+              children: pages,
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildHomeContentManager(BuildContext context) {
+  Widget _buildHomeContent(BuildContext context) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -148,7 +159,7 @@ class _HomepageState extends State<Homepage> {
                     ),
                   ),
                   onPressed: () {
-                    _goToTab(1);
+                    _goToTab(0);
                   },
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(30),
@@ -243,7 +254,12 @@ class _HomepageState extends State<Homepage> {
                         ),
                       ),
                       onPressed: () {
-                        _goToTab(1);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const SocialChoicePage(),
+                          ),
+                        );
                       },
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(30),
