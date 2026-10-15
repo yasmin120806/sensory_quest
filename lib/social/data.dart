@@ -1,7 +1,9 @@
+enum NpcType { boy, woman, man }
+
 class DialogueStep {
-  final String npcPrompt;      // What the character says (spoken by TTS)
-  final String objective;      // Instruction for the child
-  final List<String> targetWords; // Target sentence the child builds
+  final String npcPrompt;
+  final String objective;
+  final List<String> targetWords;
 
   DialogueStep({
     required this.npcPrompt,
@@ -14,7 +16,8 @@ class Situation {
   final String id;
   final String title;
   final String npcName;
-  final String npcEmoji;
+  final NpcType npcType;
+  final String characterAsset;
   final String imagePath;
   final List<DialogueStep> steps;
 
@@ -22,7 +25,8 @@ class Situation {
     required this.id,
     required this.title,
     required this.npcName,
-    required this.npcEmoji,
+    required this.npcType,
+    required this.characterAsset,
     required this.imagePath,
     required this.steps,
   });
@@ -34,7 +38,8 @@ final List<Situation> fullGameSituations = [
     id: 'dentist',
     title: 'Dentist Checkup',
     npcName: 'Dr. Smile',
-    npcEmoji: '🩺',
+    npcType: NpcType.woman,
+    characterAsset: 'assets/images/drsmile.png',
     imagePath: 'assets/images/dentist.png',
     steps: [
       DialogueStep(
@@ -70,7 +75,8 @@ final List<Situation> fullGameSituations = [
     id: 'grocery',
     title: 'Supermarket',
     npcName: 'Cashier Dan',
-    npcEmoji: '🛒',
+    npcType: NpcType.man,
+    characterAsset: 'assets/images/cashierdan.png',
     imagePath: 'assets/images/grocer.png',
     steps: [
       DialogueStep(
@@ -106,7 +112,8 @@ final List<Situation> fullGameSituations = [
     id: 'playground',
     title: 'Playground',
     npcName: 'Leo the Friend',
-    npcEmoji: '⚽',
+    npcType: NpcType.boy,
+    characterAsset: 'assets/images/leo.png',
     imagePath: 'assets/images/playground.png',
     steps: [
       DialogueStep(
@@ -122,12 +129,12 @@ final List<Situation> fullGameSituations = [
       DialogueStep(
         npcPrompt: 'Nice kick! Can you pass it back over here?',
         objective: 'Confirm the action:',
-        targetWords: ['Watch', 'out', 'here', 'it', 'comes'],
+        targetWords: ['Yes!', 'I', 'will', 'pass', 'it'],
       ),
       DialogueStep(
         npcPrompt: 'Great pass! The bell is ringing, time to head in.',
         objective: 'Acknowledge recess is over:',
-        targetWords: ['Let', 'us', 'go', 'to', 'class'],
+        targetWords: ['Lets', 'go', 'to', 'class'],
       ),
       DialogueStep(
         npcPrompt: 'See you at lunchtime on the benches!',
@@ -142,7 +149,8 @@ final List<Situation> fullGameSituations = [
     id: 'cafeteria',
     title: 'Lunchroom',
     npcName: 'Chef Maria',
-    npcEmoji: '🥪',
+    npcType: NpcType.woman,
+    characterAsset: 'assets/images/maria.png',
     imagePath: 'assets/images/lunch.png',
     steps: [
       DialogueStep(
@@ -163,7 +171,7 @@ final List<Situation> fullGameSituations = [
       DialogueStep(
         npcPrompt: 'Here is your tray. Be careful, the plate is warm!',
         objective: 'Acknowledge and thank:',
-        targetWords: ['Thank', 'you', 'for', 'the', 'lunch'],
+        targetWords: ['Thank', 'you'],
       ),
       DialogueStep(
         npcPrompt: 'Enjoy your meal! Clean up your tray when finished.',
@@ -178,7 +186,8 @@ final List<Situation> fullGameSituations = [
     id: 'help',
     title: 'Finding Help',
     npcName: 'Officer Ben',
-    npcEmoji: '👮',
+    npcType: NpcType.man,
+    characterAsset: 'assets/images/officerben.png',
     imagePath: 'assets/images/police.png',
     steps: [
       DialogueStep(
