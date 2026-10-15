@@ -9,13 +9,11 @@ class SituationGameplayScreen extends StatefulWidget {
   const SituationGameplayScreen({super.key, required this.situation});
 
   @override
-  State<SituationGameplayScreen> createState() =>
-      _SituationGameplayScreenState();
+  State<SituationGameplayScreen> createState() => _SituationGameplayScreenState();
 }
 
 class _SituationGameplayScreenState extends State<SituationGameplayScreen> {
   final FlutterTts _tts = FlutterTts();
-
   int _currentStepIndex = 0;
   late List<String> _bankWords;
   final List<String> _selectedWords = [];
@@ -25,7 +23,7 @@ class _SituationGameplayScreenState extends State<SituationGameplayScreen> {
   @override
   void initState() {
     super.initState();
-    // 1. Lock screen to landscape
+    // Lock to landscape view
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
@@ -37,9 +35,6 @@ class _SituationGameplayScreenState extends State<SituationGameplayScreen> {
 
   Future<void> _initTTS() async {
     await _tts.setLanguage("en-US");
-    await _tts.setSpeechRate(0.42); // Slightly slower rate for children
-    await _tts.setPitch(1.0);
-    // Speak first NPC prompt once screen is ready
     Future.delayed(const Duration(milliseconds: 600), () {
       _speakNpcPrompt();
     });
@@ -50,15 +45,34 @@ class _SituationGameplayScreenState extends State<SituationGameplayScreen> {
     _bankWords = List.from(_currentStep.targetWords)..shuffle();
   }
 
+  // Voice differentiation for Boy, Woman, and Man
+  Future<void> _configureVoiceProfile(NpcType type) async {
+    switch (type) {
+      case NpcType.boy:
+        await _tts.setPitch(1.35);      // Higher childlike pitch
+        await _tts.setSpeechRate(0.48);  // Faster, energetic pace
+        break;
+      case NpcType.woman:
+        await _tts.setPitch(1.18);      // Feminine pitch
+        await _tts.setSpeechRate(0.44);  // Balanced pace
+        break;
+      case NpcType.man:
+        await _tts.setPitch(0.80);      // Deeper masculine pitch
+        await _tts.setSpeechRate(0.42);  // Measured pace
+        break;
+    }
+  }
+
   Future<void> _speakNpcPrompt() async {
     await _tts.stop();
-    await _tts.setPitch(1.0); // Natural tone for NPC
+    await _configureVoiceProfile(widget.situation.npcType);
     await _tts.speak(_currentStep.npcPrompt);
   }
 
   Future<void> _speakWord(String word) async {
     await _tts.stop();
-    await _tts.setPitch(1.15); // Slightly higher/friendly pitch for interactive chips
+    await _tts.setPitch(1.10);
+    await _tts.setSpeechRate(0.45);
     await _tts.speak(word);
   }
 
@@ -68,7 +82,6 @@ class _SituationGameplayScreenState extends State<SituationGameplayScreen> {
 
     if (expected == current) {
       if (_currentStepIndex < widget.situation.steps.length - 1) {
-        // Move to the next dialogue step
         Future.delayed(const Duration(milliseconds: 700), () {
           setState(() {
             _currentStepIndex++;
@@ -77,7 +90,6 @@ class _SituationGameplayScreenState extends State<SituationGameplayScreen> {
           _speakNpcPrompt();
         });
       } else {
-        // Completed all steps in this situation
         _showSuccessDialog();
       }
     }
@@ -90,16 +102,13 @@ class _SituationGameplayScreenState extends State<SituationGameplayScreen> {
       builder: (_) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text('🎉 Adventure Completed!'),
-        content: Text(
-          'You completed all dialogues with ${widget.situation.npcName}!',
-          style: const TextStyle(fontSize: 16),
-        ),
+        content: Text('You finished talking with ${widget.situation.npcName}!'),
         actions: [
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.teal),
             onPressed: () {
-              Navigator.pop(context); // Close dialog
-              Navigator.pop(context); // Back to choice page
+              Navigator.pop(context);
+              Navigator.pop(context);
             },
             child: const Text('Back to Map', style: TextStyle(color: Colors.white)),
           ),
@@ -110,7 +119,6 @@ class _SituationGameplayScreenState extends State<SituationGameplayScreen> {
 
   @override
   void dispose() {
-    // Restore portrait when exiting
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.portraitUp,
       DeviceOrientation.portraitDown,
@@ -122,12 +130,10 @@ class _SituationGameplayScreenState extends State<SituationGameplayScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F9FC),
+      backgroundColor: Colors.lightBlue.shade50,
       appBar: AppBar(
-        title: Text(
-          '${widget.situation.title} (${_currentStepIndex + 1}/${widget.situation.steps.length})',
-        ),
-        backgroundColor: Colors.teal,
+        title: Text('${widget.situation.title} (${_currentStepIndex + 1}/${widget.situation.steps.length})'),
+        backgroundColor: Colors.lightBlue.shade200,
         actions: [
           IconButton(
             icon: const Icon(Icons.volume_up_rounded),
@@ -138,101 +144,115 @@ class _SituationGameplayScreenState extends State<SituationGameplayScreen> {
       ),
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 8.0),
+          padding: const EdgeInsets.all(12.0),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // LEFT SIDE: NPC Portrait & Speech Bubble
+              // LEFT: 16:9 1920x1080 Illustration + Dialogue Box
               Expanded(
-                flex: 4,
+                flex: 5,
                 child: Container(
-                  padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(16),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.05),
+                        color: Colors.black.withAlpha(20),
                         blurRadius: 8,
-                        offset: const Offset(0, 4),
+                        offset: const Offset(0, 3),
                       ),
                     ],
                   ),
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(widget.situation.npcEmoji, style: const TextStyle(fontSize: 44)),
-                      const SizedBox(height: 4),
-                      Text(
-                        widget.situation.npcName,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                      ),
-                      const Divider(height: 16),
-                      Expanded(
-                        child: Center(
-                          child: SingleChildScrollView(
-                            child: Text(
-                              '"${_currentStep.npcPrompt}"',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontStyle: FontStyle.italic,
-                                color: Colors.blueGrey.shade800,
-                              ),
+                      ClipRRect(
+                        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                        child: AspectRatio(
+                          aspectRatio: 16 / 9,
+                          child: Image.asset(
+                            widget.situation.characterAsset,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) => Container(
+                              color: Colors.grey.shade300,
+                              child: const Icon(Icons.image_not_supported, size: 50),
                             ),
                           ),
                         ),
                       ),
-                      IconButton(
-                        icon: const Icon(Icons.replay_circle_filled, color: Colors.teal),
-                        onPressed: _speakNpcPrompt,
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.all(10.0),
+                          child: Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: Colors.lightBlue.shade100,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: Colors.lightBlue.shade600),
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: SingleChildScrollView(
+                                    child: Text(
+                                      '${widget.situation.npcName}: "${_currentStep.npcPrompt}"',
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                        color: Colors.lightBlue.shade600,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.replay_circle_filled, color: Colors.teal),
+                                  onPressed: _speakNpcPrompt,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
                     ],
                   ),
                 ),
               ),
 
-              const SizedBox(width: 16),
+              const SizedBox(width: 14),
 
-              // RIGHT SIDE: Building Sentence & Word Bank
+              // RIGHT: Sentence Construction & Word Bank
               Expanded(
-                flex: 6,
+                flex: 5,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
                       _currentStep.objective,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.black87,
-                      ),
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 8),
 
                     // Target Answer Zone
                     Container(
-                      constraints: const Duration(milliseconds: 100).inMilliseconds > 0
-                          ? const BoxConstraints(minHeight: 64)
-                          : null,
+                      constraints: const BoxConstraints(minHeight: 68),
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: Colors.teal.shade50,
+                        color: Colors.white,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.teal.shade300, width: 2),
+                        border: Border.all(color: Colors.lightBlue.shade600, width: 2),
                       ),
                       child: Wrap(
                         spacing: 8,
-                        runSpacing: 4,
+                        runSpacing: 6,
                         children: _selectedWords.map((word) {
                           return ActionChip(
-                            backgroundColor: Colors.teal.shade100,
+                            backgroundColor: Colors.lightBlue.shade100,
                             label: Text(
                               word,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
-                                color: Colors.teal,
+                                color: Colors.lightBlue.shade600,
                               ),
                             ),
                             onPressed: () {
@@ -258,7 +278,7 @@ class _SituationGameplayScreenState extends State<SituationGameplayScreen> {
                           style: ElevatedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                             backgroundColor: Colors.white,
-                            foregroundColor: Colors.teal.shade800,
+                            foregroundColor: Colors.teal.shade900,
                             elevation: 2,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
@@ -277,7 +297,7 @@ class _SituationGameplayScreenState extends State<SituationGameplayScreen> {
                           },
                           child: Text(
                             word,
-                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                           ),
                         );
                       }).toList(),

@@ -67,6 +67,11 @@ flutter:
     - assets/images/lunch.png
     - assets/images/playground.png
     - assets/images/police.png
+    - assets/images/drsmile.png
+    - assets/images/cashierdan.png
+    - assets/images/leo.png
+    - assets/images/maria.png
+    - assets/images/officerben.png
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
