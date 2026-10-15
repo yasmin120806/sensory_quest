@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'socialchoices.dart';
+import 'social/socialchoices.dart';
 import 'schedule/schdule.dart' show SchedulesPage;
 
 class Homepage extends StatefulWidget {
