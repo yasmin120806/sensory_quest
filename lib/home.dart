@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'socialchoices.dart';
+import 'schedule/schdule.dart' show SchedulesPage;
 
 class Homepage extends StatefulWidget {
   const Homepage({super.key});
@@ -288,7 +289,12 @@ class _HomepageState extends State<Homepage> {
                         ),
                       ),
                       onPressed: () {
-                        _goToTab(2);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const SchedulesPage(),
+                          ),
+                        );
                       },
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(30),
