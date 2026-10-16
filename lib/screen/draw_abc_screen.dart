@@ -261,7 +261,7 @@ class _DrawAbcScreenState extends State<DrawAbcScreen> {
                                     style: TextStyle(
                                       fontFamily: 'FredokaOne',
                                       fontSize: 120,
-                                      color: Colors.grey.withOpacity(0.2),
+                                      color: Colors.grey.withValues(alpha: 0.2),
                                     ),
                                   ),
                                 ),
@@ -439,7 +439,7 @@ class _DrawAbcScreenState extends State<DrawAbcScreen> {
             Positioned.fill(
               child: IgnorePointer(
                 child: Container(
-                  color: Colors.black.withOpacity(0.15),
+                  color: Colors.black.withValues(alpha: 0.15),
                   child: Center(
                     child: Container(
                       padding: const EdgeInsets.all(24),

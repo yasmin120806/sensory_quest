@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:sensory_quest/modules/emotion_quest_screen.dart';
+import 'package:sensory_quest/modules/flower_game_screen.dart';
+import 'package:sensory_quest/screen/draw_abc_screen.dart';
 
 import 'social/socialchoices.dart';
 import 'modules/aac_builder_screen.dart';
+import 'gameselection.dart';
 import 'schedule/schdule.dart' show SchedulesPage;
 
 class Homepage extends StatefulWidget {
@@ -161,7 +165,30 @@ class _HomepageState extends State<Homepage> {
                     ),
                   ),
                   onPressed: () {
-                    _goToTab(0);
+                    showDialog(
+                      context: context,
+                      barrierDismissible: true,
+                      builder: (context) => GameChoicePopupDialog(
+                        onSelectFlowerGame: () {
+                          // Navigate to Flower Game screen when ready
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const FlowerGameScreen(),
+                            ),
+                          );
+                        },
+                        onSelectEmotionGame: () {
+                          // Navigates directly to your SocialChoicePage grid
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const FeelingsApp(),
+                            ),
+                          );
+                        },
+                      ),
+                    );
                   },
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(30),
@@ -193,7 +220,12 @@ class _HomepageState extends State<Homepage> {
                         ),
                       ),
                       onPressed: () {
-                        _goToTab(1);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const DrawAbcScreen(),
+                          ),
+                        );
                       },
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(30),
