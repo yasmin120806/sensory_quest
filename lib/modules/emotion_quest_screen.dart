@@ -192,17 +192,15 @@ class FeelingsApp extends StatelessWidget {
   const FeelingsApp({super.key});
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: GameConfig.gameTitle,
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
+    return Theme(
+      data: ThemeData(
         useMaterial3: true,
         colorSchemeSeed: const Color(0xFF8CCB9B),
         scaffoldBackgroundColor: kPaper,
         fontFamily: kFont,
         fontFamilyFallback: kFontFallback,
       ),
-      home: const GameRoot(),
+      child: const GameRoot(),
     );
   }
 }
