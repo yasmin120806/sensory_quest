@@ -23,8 +23,9 @@ class _SituationGameplayScreenState extends State<SituationGameplayScreen> {
   @override
   void initState() {
     super.initState();
-    // Lock to landscape view
     SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);
@@ -36,6 +37,7 @@ class _SituationGameplayScreenState extends State<SituationGameplayScreen> {
   Future<void> _initTTS() async {
     await _tts.setLanguage("en-US");
     Future.delayed(const Duration(milliseconds: 600), () {
+      if (!mounted) return;
       _speakNpcPrompt();
     });
   }
@@ -83,6 +85,7 @@ class _SituationGameplayScreenState extends State<SituationGameplayScreen> {
     if (expected == current) {
       if (_currentStepIndex < widget.situation.steps.length - 1) {
         Future.delayed(const Duration(milliseconds: 700), () {
+          if (!mounted) return;
           setState(() {
             _currentStepIndex++;
             _loadCurrentStep();
@@ -132,7 +135,10 @@ class _SituationGameplayScreenState extends State<SituationGameplayScreen> {
     return Scaffold(
       backgroundColor: Colors.lightBlue.shade50,
       appBar: AppBar(
-        title: Text('${widget.situation.title} (${_currentStepIndex + 1}/${widget.situation.steps.length})'),
+        title: Text(
+          '${widget.situation.title} (${_currentStepIndex + 1}/${widget.situation.steps.length})',
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        ),
         backgroundColor: Colors.lightBlue.shade200,
         actions: [
           IconButton(
@@ -143,172 +149,369 @@ class _SituationGameplayScreenState extends State<SituationGameplayScreen> {
         ],
       ),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(12.0),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // LEFT: 16:9 1920x1080 Illustration + Dialogue Box
-              Expanded(
-                flex: 5,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withAlpha(20),
-                        blurRadius: 8,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
+        child: OrientationBuilder(
+          builder: (context, orientation) {
+            if (orientation == Orientation.landscape) {
+              return _buildLandscapeLayout();
+            } else {
+              return _buildPortraitLayout();
+            }
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLandscapeLayout() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // LEFT: Illustration + Dialogue Box
+          Expanded(
+            flex: 5,
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withAlpha(20),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      ClipRRect(
-                        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-                        child: AspectRatio(
-                          aspectRatio: 16 / 9,
-                          child: Image.asset(
-                            widget.situation.characterAsset,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) => Container(
-                              color: Colors.grey.shade300,
-                              child: const Icon(Icons.image_not_supported, size: 50),
-                            ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    flex: 5,
+                    child: ClipRRect(
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                      child: Container(
+                        color: Colors.lightBlue.shade50,
+                        child: Image.asset(
+                          widget.situation.characterAsset,
+                          fit: BoxFit.contain,
+                          errorBuilder: (context, error, stackTrace) => Container(
+                            color: Colors.grey.shade300,
+                            child: const Icon(Icons.image_not_supported, size: 50),
                           ),
                         ),
                       ),
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.all(10.0),
-                          child: Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: Colors.lightBlue.shade100,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: Colors.lightBlue.shade600),
-                            ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: SingleChildScrollView(
-                                    child: Text(
-                                      '${widget.situation.npcName}: "${_currentStep.npcPrompt}"',
-                                      style: TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w600,
-                                        color: Colors.lightBlue.shade600,
-                                      ),
-                                    ),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 4,
+                    child: Padding(
+                      padding: const EdgeInsets.all(8.0),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.lightBlue.shade100,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.lightBlue.shade600),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: SingleChildScrollView(
+                                child: Text(
+                                  '${widget.situation.npcName}: "${_currentStep.npcPrompt}"',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.lightBlue.shade800,
                                   ),
                                 ),
-                                IconButton(
-                                  icon: const Icon(Icons.replay_circle_filled, color: Colors.teal),
-                                  onPressed: _speakNpcPrompt,
+                              ),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.replay_circle_filled, color: Colors.teal),
+                              tooltip: 'Replay dialogue',
+                              onPressed: _speakNpcPrompt,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          const SizedBox(width: 12),
+
+          // RIGHT: Sentence Construction & Word Bank
+          Expanded(
+            flex: 5,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    _currentStep.objective,
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 6),
+
+                  // Target Answer Zone
+                  Container(
+                    constraints: const BoxConstraints(minHeight: 52),
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.lightBlue.shade600, width: 2),
+                    ),
+                    child: _selectedWords.isEmpty
+                        ? Center(
+                            child: Text(
+                              'Tap words below to build sentence',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: Colors.grey.shade400,
+                                fontStyle: FontStyle.italic,
+                              ),
+                            ),
+                          )
+                        : Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: _selectedWords.map((word) {
+                              return ActionChip(
+                                backgroundColor: Colors.lightBlue.shade100,
+                                label: Text(
+                                  word,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.lightBlue.shade700,
+                                  ),
                                 ),
-                              ],
+                                onPressed: () {
+                                  setState(() {
+                                    _selectedWords.remove(word);
+                                    _bankWords.add(word);
+                                  });
+                                },
+                              );
+                            }).toList(),
+                          ),
+                  ),
+
+                  const SizedBox(height: 10),
+
+                  // Word Choices Bank
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: _bankWords.map((word) {
+                      return ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          backgroundColor: Colors.white,
+                          foregroundColor: Colors.teal.shade900,
+                          elevation: 2,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            side: BorderSide(color: Colors.teal.shade200),
+                          ),
+                        ),
+                        onPressed: () {
+                          _speakWord(word);
+                          setState(() {
+                            _bankWords.remove(word);
+                            _selectedWords.add(word);
+                          });
+                          if (_bankWords.isEmpty) {
+                            _checkSentence();
+                          }
+                        },
+                        child: Text(
+                          word,
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPortraitLayout() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Illustration + Dialogue Box
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withAlpha(20),
+                  blurRadius: 8,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ClipRRect(
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                  child: Container(
+                    color: Colors.lightBlue.shade50,
+                    child: AspectRatio(
+                      aspectRatio: 16 / 9,
+                      child: Image.asset(
+                        widget.situation.characterAsset,
+                        fit: BoxFit.contain,
+                        errorBuilder: (context, error, stackTrace) => Container(
+                          color: Colors.grey.shade300,
+                          child: const Icon(Icons.image_not_supported, size: 50),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(10.0),
+                  child: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.lightBlue.shade100,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.lightBlue.shade600),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${widget.situation.npcName}: "${_currentStep.npcPrompt}"',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.lightBlue.shade800,
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                        IconButton(
+                          icon: const Icon(Icons.replay_circle_filled, color: Colors.teal),
+                          tooltip: 'Replay dialogue',
+                          onPressed: _speakNpcPrompt,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-
-              const SizedBox(width: 14),
-
-              // RIGHT: Sentence Construction & Word Bank
-              Expanded(
-                flex: 5,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      _currentStep.objective,
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 8),
-
-                    // Target Answer Zone
-                    Container(
-                      constraints: const BoxConstraints(minHeight: 68),
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.lightBlue.shade600, width: 2),
-                      ),
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        children: _selectedWords.map((word) {
-                          return ActionChip(
-                            backgroundColor: Colors.lightBlue.shade100,
-                            label: Text(
-                              word,
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.lightBlue.shade600,
-                              ),
-                            ),
-                            onPressed: () {
-                              setState(() {
-                                _selectedWords.remove(word);
-                                _bankWords.add(word);
-                              });
-                            },
-                          );
-                        }).toList(),
-                      ),
-                    ),
-
-                    const Spacer(),
-
-                    // Word Choices Bank
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      spacing: 10,
-                      runSpacing: 8,
-                      children: _bankWords.map((word) {
-                        return ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                            backgroundColor: Colors.white,
-                            foregroundColor: Colors.teal.shade900,
-                            elevation: 2,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                              side: BorderSide(color: Colors.teal.shade200),
-                            ),
-                          ),
-                          onPressed: () {
-                            _speakWord(word);
-                            setState(() {
-                              _bankWords.remove(word);
-                              _selectedWords.add(word);
-                            });
-                            if (_bankWords.isEmpty) {
-                              _checkSentence();
-                            }
-                          },
-                          child: Text(
-                            word,
-                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                    const Spacer(),
-                  ],
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
+
+          const SizedBox(height: 16),
+
+          // Objective
+          Text(
+            _currentStep.objective,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+
+          // Target Answer Zone
+          Container(
+            constraints: const BoxConstraints(minHeight: 60),
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.lightBlue.shade600, width: 2),
+            ),
+            child: _selectedWords.isEmpty
+                ? Center(
+                    child: Text(
+                      'Tap words below to build sentence',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: Colors.grey.shade400,
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  )
+                : Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: _selectedWords.map((word) {
+                      return ActionChip(
+                        backgroundColor: Colors.lightBlue.shade100,
+                        label: Text(
+                          word,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.lightBlue.shade700,
+                          ),
+                        ),
+                        onPressed: () {
+                          setState(() {
+                            _selectedWords.remove(word);
+                            _bankWords.add(word);
+                          });
+                        },
+                      );
+                    }).toList(),
+                  ),
+          ),
+
+          const SizedBox(height: 16),
+
+          // Word Choices Bank
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 10,
+            runSpacing: 8,
+            children: _bankWords.map((word) {
+              return ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  backgroundColor: Colors.white,
+                  foregroundColor: Colors.teal.shade900,
+                  elevation: 2,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    side: BorderSide(color: Colors.teal.shade200),
+                  ),
+                ),
+                onPressed: () {
+                  _speakWord(word);
+                  setState(() {
+                    _bankWords.remove(word);
+                    _selectedWords.add(word);
+                  });
+                  if (_bankWords.isEmpty) {
+                    _checkSentence();
+                  }
+                },
+                child: Text(
+                  word,
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+              );
+            }).toList(),
+          ),
+        ],
       ),
     );
   }
