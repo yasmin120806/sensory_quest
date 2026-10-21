@@ -30,8 +30,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_tts: ^4.2.2
+  shared_preferences: ^2.5.3
   confetti: ^0.8.0
-  flutter_tts: ^4.2.5
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
@@ -78,6 +79,25 @@ flutter:
     - assets/images/girl.png
     - assets/images/emotion_icon.png
     - assets/images/flowerkids.png
+    - assets/images/blackgirl.png
+    - assets/images/blackboy.png
+    - assets/images/browngirl.png
+    - assets/images/brownboy.png
+    - assets/images/whitegirl.png
+    - assets/images/whiteboy.png
+    - assets/images/cat.png
+    - assets/images/dinosaur.png
+    - assets/images/seahorse.png
+    - assets/images/sheep.png
+    - assets/images/abc_bg.png
+    - assets/images/croco_bg.png
+    - assets/images/fish_bg.png
+    - assets/images/lion_bg.png
+    - assets/images/lion_extended.png
+    - assets/images/fish_extended.png
+    - assets/images/croco_extended.png
+    - assets/images/abc_extended.png
+
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in

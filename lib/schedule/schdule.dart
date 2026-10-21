@@ -1,23 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-// =====================================================================
-//  NO EXTRA PACKAGES NEEDED - runs on a fresh Flutter project.
-//  Action cards use emoji as placeholders. See `asset:` in _seed()
-//  for how to switch a card to a real picture later.
-//
-//  EDIT PAGE: drag a card from the panel straight down onto a time row
-//  (swipe sideways to scroll the panel). Cards already in the table can
-//  be moved by pressing & holding them, then dragging to another hour.
-//  Tapping a card and then the + button still works.
-// =====================================================================
-
-// =====================================================================
-//  STYLE (soft pastel, rounded, calm - easy on the eyes)
-// =====================================================================
-
-const ink = Color(0xFF5B4B5E); // soft plum instead of harsh black
+const ink = Color(0xFF5B4B5E);
 const mutedInk = Color(0xFF9B8AA0);
 const pinkMain = Color(0xFFFF8FBF);
 const pinkSoft = Color(0xFFFFC2DC);
@@ -41,13 +28,12 @@ TextStyle cute(double size,
 // =====================================================================
 //  MODELS
 // =====================================================================
-
 int _idCounter = 0;
 String newId() => '${DateTime.now().microsecondsSinceEpoch}_${_idCounter++}';
 
-/// Hours shown in the schedule table (5 am to 10 pm).
+/// Hours shown in the schedule table (5 am to 12 am).
 const int startHour = 5;
-const int endHour = 22;
+const int endHour = 24;
 
 String hourText(int h) {
   final h12 = h % 12 == 0 ? 12 : h % 12;
@@ -72,11 +58,45 @@ const List<String> weekdayNames = [
   'Sunday',
 ];
 
+const List<String> dayShort = [
+  'Mon',
+  'Tue',
+  'Wed',
+  'Thu',
+  'Fri',
+  'Sat',
+  'Sun',
+];
+
+// days use DateTime.weekday numbers: 1 = Monday ... 7 = Sunday
+const Set<int> everyDaySet = {1, 2, 3, 4, 5, 6, 7};
+const Set<int> weekdaysSet = {1, 2, 3, 4, 5};
+const Set<int> weekendSet = {6, 7};
+
+bool sameDays(Set<int> a, Set<int> b) =>
+    a.length == b.length && a.containsAll(b);
+
+String daysLabel(Set<int> d) {
+  if (d.isEmpty) return 'No day set';
+  if (sameDays(d, everyDaySet)) return 'Every day';
+  if (sameDays(d, weekdaysSet)) return 'Weekdays';
+  if (sameDays(d, weekendSet)) return 'Weekend';
+  final list = d.toList()..sort();
+  return list.map((x) => dayShort[x - 1]).join(', ');
+}
+
 /// Emoji the parent can choose from when adding a custom action.
 const List<String> pickableEmojis = [
   '⭐', '❤️', '⏰', '🛏️', '🚿', '🍽️', '💧', '🚶', '🚲', '⚽',
   '📺', '🧸', '🏫', '✏️', '📖', '🐶', '🧹', '🎵', '🎨', '😴',
   '🍎', '🥛', '🎒', '🧩', '🌳', '🚗', '🧼', '👕', '🎮', '🐱',
+];
+
+/// Pictures a schedule can use as its title picture.
+const List<String> scheduleEmojis = [
+  '🌈', '🦄', '🚀', '🐻', '🐥', '🌸', '🐶', '🐱', '🐼', '🦊',
+  '🐰', '🐸', '🦋', '🐢', '🐳', '🌞', '🌙', '🍓', '🍭', '🎈',
+  '🎨', '⚽', '🚗', '🏖️', '⭐', '🧸', '🎒', '🏡',
 ];
 
 class Category {
@@ -88,6 +108,12 @@ class Category {
   Category(this.id, this.name, this.emoji, this.color);
 
   Color get fill => Color(color);
+
+  Map<String, dynamic> toJson() =>
+      {'id': id, 'name': name, 'emoji': emoji, 'color': color};
+
+  factory Category.fromJson(Map<String, dynamic> j) =>
+      Category(j['id'], j['name'], j['emoji'], j['color']);
 }
 
 /// An action option (e.g. "Brush teeth") that lives under a category.
@@ -95,10 +121,21 @@ class ActionItem {
   final String id;
   String name;
   String categoryId;
-  String emoji; // placeholder shown until a picture is set
-  String? asset; // e.g. 'assets/images/brush_teeth.png' (optional)
+  String emoji;
+  String? asset;
 
   ActionItem(this.id, this.name, this.categoryId, this.emoji, [this.asset]);
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'categoryId': categoryId,
+    'emoji': emoji,
+    'asset': asset,
+  };
+
+  factory ActionItem.fromJson(Map<String, dynamic> j) =>
+      ActionItem(j['id'], j['name'], j['categoryId'], j['emoji'], j['asset']);
 }
 
 /// One action card placed in a schedule at a given hour.
@@ -108,14 +145,40 @@ class Entry {
   final String actionId;
 
   Entry(this.id, this.hour, this.actionId);
+
+  Map<String, dynamic> toJson() =>
+      {'id': id, 'hour': hour, 'actionId': actionId};
+
+  factory Entry.fromJson(Map<String, dynamic> j) =>
+      Entry(j['id'], j['hour'], j['actionId']);
 }
 
 class Schedule {
   final String id;
   String name;
+  String emoji; // the schedule's title picture
+  Set<int> days; // which days it is for (1 = Monday ... 7 = Sunday)
   List<Entry> entries;
 
-  Schedule(this.id, this.name, this.entries);
+  Schedule(this.id, this.name, this.emoji, this.days, this.entries);
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'emoji': emoji,
+    'days': (days.toList()..sort()),
+    'entries': entries.map((e) => e.toJson()).toList(),
+  };
+
+  factory Schedule.fromJson(Map<String, dynamic> j) => Schedule(
+    j['id'],
+    j['name'],
+    j['emoji'] ?? '🌈',
+    ((j['days'] as List?) ?? const []).map((e) => e as int).toSet(),
+    (j['entries'] as List)
+        .map((e) => Entry.fromJson(Map<String, dynamic>.from(e)))
+        .toList(),
+  );
 }
 
 /// What is being dragged: either a NEW card from the panel (actionId)
@@ -139,17 +202,23 @@ List<Entry> sortedEntries(Schedule s) {
 }
 
 // =====================================================================
-//  STORE (kept in memory - resets when the app is restarted)
+//  STORE (saved on the phone with shared_preferences)
 // =====================================================================
-
 class Store extends ChangeNotifier {
+  static const _key = 'kids_routine_v2';
+
   List<Category> categories = [];
   List<ActionItem> actions = [];
   List<Schedule> schedules = [];
 
-  Store() {
-    _seed();
-  }
+  Future<void>? _loading;
+  bool _storageOk = true;
+
+  String? overrideId;
+  String? overrideDate;
+
+  /// Loads saved data once. Safe to call many times.
+  Future<void> ensureLoaded() => _loading ??= _load();
 
   Category catOf(String id) =>
       categories.firstWhere((c) => c.id == id, orElse: () => categories.first);
@@ -161,13 +230,100 @@ class Store extends ChangeNotifier {
     return null;
   }
 
-  /// Call after any change to refresh the screens.
-  void changed() => notifyListeners();
+  Future<void> _load() async {
+    SharedPreferences? prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+    } catch (_) {
+      _storageOk = false;
+    }
+
+    var loaded = false;
+    final raw = prefs?.getString(_key);
+    if (raw != null) {
+      try {
+        final m = jsonDecode(raw) as Map<String, dynamic>;
+        categories = (m['categories'] as List)
+            .map((e) => Category.fromJson(Map<String, dynamic>.from(e)))
+            .toList();
+        actions = (m['actions'] as List)
+            .map((e) => ActionItem.fromJson(Map<String, dynamic>.from(e)))
+            .toList();
+        schedules = (m['schedules'] as List)
+            .map((e) => Schedule.fromJson(Map<String, dynamic>.from(e)))
+            .toList();
+        overrideId = m['overrideId'] as String?;
+        overrideDate = m['overrideDate'] as String?;
+        loaded = categories.isNotEmpty;
+      } catch (_) {
+        loaded = false;
+      }
+    }
+
+    if (!loaded) {
+      _seed();
+      await save();
+    }
+  }
+
+  Future<void> save() async {
+    if (!_storageOk) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _key,
+        jsonEncode({
+          'categories': categories.map((e) => e.toJson()).toList(),
+          'actions': actions.map((e) => e.toJson()).toList(),
+          'schedules': schedules.map((e) => e.toJson()).toList(),
+          'overrideId': overrideId,
+          'overrideDate': overrideDate,
+        }),
+      );
+    } catch (_) {
+    }
+  }
+
+  /// Call after any change: refreshes the screens and saves.
+  void changed() {
+    notifyListeners();
+    save();
+  }
 
   void deleteAction(ActionItem a) {
     actions.remove(a);
     for (final s in schedules) {
       s.entries.removeWhere((e) => e.actionId == a.id);
+    }
+    changed();
+  }
+
+  static String dateKey(DateTime d) => '${d.year}-${d.month}-${d.day}';
+
+  /// The schedule picked for today with "Use for today" (null if none or
+  /// if it was picked on an earlier day).
+  Schedule? get overrideToday {
+    if (overrideId == null || overrideDate != dateKey(DateTime.now())) {
+      return null;
+    }
+    for (final s in schedules) {
+      if (s.id == overrideId) return s;
+    }
+    return null;
+  }
+
+  /// Pass a schedule id to use it for today, or null to go back to automatic.
+  void setTodayOverride(String? id) {
+    overrideId = id;
+    overrideDate = id == null ? null : dateKey(DateTime.now());
+    changed();
+  }
+
+  void deleteSchedule(Schedule s) {
+    schedules.remove(s);
+    if (overrideId == s.id) {
+      overrideId = null;
+      overrideDate = null;
     }
     changed();
   }
@@ -185,7 +341,8 @@ class Store extends ChangeNotifier {
       Category('custom', 'Custom', '⭐', 0xFFFFD1E8),
     ];
 
-    // To use a real picture later, add: asset: 'assets/images/brush_teeth.png'
+    actions = [];
+
     ActionItem add(String name, String cat, String emoji, {String? asset}) {
       final a = ActionItem(newId(), name, cat, emoji, asset);
       actions.add(a);
@@ -198,7 +355,7 @@ class Store extends ChangeNotifier {
 
     // Hygiene
     final shower = add('Shower', 'hygiene', '🚿');
-    add('Bath', 'hygiene', '🛁');
+    final bath = add('Bath', 'hygiene', '🛁');
     final teeth = add('Brush teeth', 'hygiene', '🦷');
     add('Use toilet', 'hygiene', '🚽');
     add('Get dressed', 'hygiene', '👕');
@@ -211,8 +368,8 @@ class Store extends ChangeNotifier {
     add('Water', 'food', '💧');
 
     // Play
-    add('Outdoor play', 'play', '⚽');
-    add('Screen time', 'play', '📺');
+    final outdoor = add('Outdoor play', 'play', '⚽');
+    final screen = add('Screen time', 'play', '📺');
     final play = add('Play time', 'play', '🧸');
 
     // School
@@ -233,13 +390,11 @@ class Store extends ChangeNotifier {
     add('Feed pet', 'chores', '🐱');
 
     // Night
-    add('Nap', 'night', '😴');
+    final nap = add('Nap', 'night', '😴');
     final sleep = add('Sleep', 'night', '🌙');
 
-    // Custom starts empty - parents add their own with the "New" button.
-
     schedules = [
-      Schedule(newId(), 'My Day', [
+      Schedule(newId(), 'Weekday', '🎒', {...weekdaysSet}, [
         Entry(newId(), 6, subuh.id),
         Entry(newId(), 7, wake.id),
         Entry(newId(), 7, makeBed.id),
@@ -252,40 +407,45 @@ class Store extends ChangeNotifier {
         Entry(newId(), 19, shower.id),
         Entry(newId(), 20, sleep.id),
       ]),
+      Schedule(newId(), 'Weekend', '🧸', {...weekendSet}, [
+        Entry(newId(), 6, subuh.id),
+        Entry(newId(), 8, wake.id),
+        Entry(newId(), 8, makeBed.id),
+        Entry(newId(), 9, breakfast.id),
+        Entry(newId(), 10, outdoor.id),
+        Entry(newId(), 12, lunch.id),
+        Entry(newId(), 13, nap.id),
+        Entry(newId(), 16, screen.id),
+        Entry(newId(), 18, dinner.id),
+        Entry(newId(), 19, bath.id),
+        Entry(newId(), 20, sleep.id),
+      ]),
     ];
   }
 }
 
 final store = Store();
 
-// =====================================================================
-//  APP
-// =====================================================================
-
-
-class KidsScheduleApp extends StatelessWidget {
-  const KidsScheduleApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'My Schedule',
-      theme: ThemeData(
-        useMaterial3: true,
-        colorSchemeSeed: pinkMain,
-        scaffoldBackgroundColor: const Color(0xFFFFF0F7),
-      ),
-      home: const SchedulesPage(),
-    );
+/// The schedule for today. A schedule set for specific days beats a
+/// weekday/weekend one (the one with the fewest days wins).
+Schedule? todaySchedule() {
+  final picked = store.overrideToday; // chosen by hand with "Use for today"
+  if (picked != null) return picked;
+  final wd = DateTime.now().weekday;
+  Schedule? best;
+  for (final s in store.schedules) {
+    if (!s.days.contains(wd)) continue;
+    if (best == null || s.days.length < best.days.length) best = s;
   }
+  return best;
 }
+
+/// True if [s] is the schedule being used today.
+bool isTodaysPick(Schedule s) => todaySchedule()?.id == s.id;
 
 // =====================================================================
 //  SHARED CUTE WIDGETS
 // =====================================================================
-
-/// Soft gradient with a few floating clouds and stars.
 class CuteBackground extends StatelessWidget {
   final Widget child;
   const CuteBackground({super.key, required this.child});
@@ -393,6 +553,8 @@ class CuteHeader extends StatelessWidget {
                     style: cute(24, w: FontWeight.w900)),
                 if (subtitle != null)
                   Text(subtitle!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: cute(13, w: FontWeight.w600, color: mutedInk)),
               ],
             ),
@@ -428,6 +590,15 @@ Future<String?> askText(BuildContext context, String title, String initial) {
   );
 }
 
+void showToast(BuildContext context, String msg) {
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    content: Text(msg, style: cute(15, color: Colors.white)),
+    backgroundColor: mintMain,
+    behavior: SnackBarBehavior.floating,
+    duration: const Duration(seconds: 2),
+  ));
+}
+
 Future<bool> confirm(BuildContext context, String title, String yes) async {
   final r = await showDialog<bool>(
     context: context,
@@ -458,9 +629,11 @@ class ActionCard extends StatelessWidget {
   final bool selected;
   final bool highlight;
   final bool done;
+  final bool faded; // dimmed while it is being dragged
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
-  final Widget? badge;
+  final Widget? badge; // top-right (remove button)
+  final Widget? handle; // top-left (drag grip)
 
   const ActionCard({
     super.key,
@@ -471,9 +644,11 @@ class ActionCard extends StatelessWidget {
     this.selected = false,
     this.highlight = false,
     this.done = false,
+    this.faded = false,
     this.onTap,
     this.onLongPress,
     this.badge,
+    this.handle,
   });
 
   Widget _picture() {
@@ -526,6 +701,7 @@ class ActionCard extends StatelessWidget {
     );
 
     if (done) card = Opacity(opacity: 0.5, child: card);
+    if (faded) card = Opacity(opacity: 0.3, child: card);
 
     return GestureDetector(
       onTap: onTap,
@@ -541,17 +717,13 @@ class ActionCard extends StatelessWidget {
                     color: mintMain, size: width * 0.45),
               ),
             ),
+          if (handle != null) Positioned(top: 4, left: 4, child: handle!),
           if (badge != null) Positioned(top: -8, right: -8, child: badge!),
         ],
       ),
     );
   }
 }
-
-// =====================================================================
-//  SCHEDULE TABLE (left = time, right = action cards)
-//  Each row is a DragTarget when `onDrop` is given (edit page).
-// =====================================================================
 
 class ScheduleTable extends StatelessWidget {
   final Schedule schedule;
@@ -562,6 +734,8 @@ class ScheduleTable extends StatelessWidget {
   final void Function(Entry e)? onTapEntry;
   final void Function(int hour, DragPayload payload)? onDrop;
   final Widget Function(Entry e, Widget card)? wrapCard;
+  final Widget? Function(Entry e)? handleBuilder;
+  final String? draggingEntryId;
   final Set<String> doneIds;
   final String? highlightId;
   final int? currentHour;
@@ -579,6 +753,8 @@ class ScheduleTable extends StatelessWidget {
     this.onTapEntry,
     this.onDrop,
     this.wrapCard,
+    this.handleBuilder,
+    this.draggingEntryId,
     this.doneIds = const {},
     this.highlightId,
     this.currentHour,
@@ -631,6 +807,8 @@ class ScheduleTable extends StatelessWidget {
         category: store.catOf(action.categoryId),
         highlight: e.id == highlightId,
         done: doneIds.contains(e.id),
+        faded: e.id == draggingEntryId,
+        handle: editable ? handleBuilder?.call(e) : null,
         onTap: editable ? null : () => onTapEntry?.call(e),
         badge: editable
             ? GestureDetector(
@@ -765,11 +943,373 @@ class ScheduleTable extends StatelessWidget {
 }
 
 // =====================================================================
-//  HOME: list of schedules
+//  SCHEDULE SETTINGS DIALOG (name + title picture + which days)
 // =====================================================================
 
-class SchedulesPage extends StatelessWidget {
+class ScheduleSettings {
+  final String name;
+  final String emoji;
+  final Set<int> days;
+  const ScheduleSettings(this.name, this.emoji, this.days);
+}
+
+class ScheduleDialog extends StatefulWidget {
+  final Schedule? existing;
+  final Set<int>? presetDays;
+  const ScheduleDialog({super.key, this.existing, this.presetDays});
+
+  @override
+  State<ScheduleDialog> createState() => _ScheduleDialogState();
+}
+
+class _ScheduleDialogState extends State<ScheduleDialog> {
+  late final TextEditingController name;
+  late String emoji;
+  late Set<int> days;
+
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.existing;
+    name = TextEditingController(text: e?.name ?? '');
+    emoji = e?.emoji ?? '🌈';
+    days = e != null
+        ? Set<int>.from(e.days)
+        : Set<int>.from(widget.presetDays ?? {DateTime.now().weekday});
+  }
+
+  @override
+  void dispose() {
+    name.dispose();
+    super.dispose();
+  }
+
+  Widget _quick(String label, Set<int> set) {
+    final sel = sameDays(days, set);
+    return GestureDetector(
+      onTap: () => setState(() => days = Set<int>.from(set)),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: sel ? pinkSoft : const Color(0xFFF7F2FA),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+              color: sel ? ink : Colors.transparent, width: 2),
+        ),
+        child: Text(label, style: cute(13)),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      shape: kDialogShape,
+      title: Text(
+        widget.existing == null ? 'New schedule' : 'Schedule settings',
+        style: cute(20),
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 84,
+                height: 84,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFE0F0),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 3),
+                  boxShadow: softShadow,
+                ),
+                child: Text(emoji, style: const TextStyle(fontSize: 42)),
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: name,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                labelText: 'Name',
+                hintText: 'e.g. School day',
+                filled: true,
+                fillColor: const Color(0xFFFFF0F7),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text('Picture',
+                style: cute(12, w: FontWeight.w600, color: mutedInk)),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final e in scheduleEmojis)
+                  GestureDetector(
+                    onTap: () => setState(() => emoji = e),
+                    child: Container(
+                      width: 42,
+                      height: 42,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: e == emoji
+                            ? const Color(0xFFFFE0F0)
+                            : const Color(0xFFF7F2FA),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: e == emoji ? ink : Colors.transparent,
+                          width: 2,
+                        ),
+                      ),
+                      child: Text(e, style: const TextStyle(fontSize: 22)),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Text('Which days is it for?',
+                style: cute(12, w: FontWeight.w600, color: mutedInk)),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                _quick('Every day', everyDaySet),
+                _quick('Weekdays', weekdaysSet),
+                _quick('Weekend', weekendSet),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 5,
+              runSpacing: 5,
+              children: [
+                for (int d = 1; d <= 7; d++)
+                  GestureDetector(
+                    onTap: () => setState(() {
+                      if (days.contains(d)) {
+                        days.remove(d);
+                      } else {
+                        days.add(d);
+                      }
+                    }),
+                    child: Container(
+                      width: 46,
+                      height: 38,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: days.contains(d)
+                            ? pinkSoft
+                            : const Color(0xFFF7F2FA),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: days.contains(d) ? ink : Colors.transparent,
+                          width: 2,
+                        ),
+                      ),
+                      child: Text(dayShort[d - 1], style: cute(12)),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text('Opens on: ${daysLabel(days)}',
+                style: cute(13, w: FontWeight.w700)),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            final n = name.text.trim().isEmpty ? 'My Day' : name.text.trim();
+            Navigator.pop(context, ScheduleSettings(n, emoji, days));
+          },
+          child: const Text('Save'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Opens the settings dialog for an existing schedule and applies the result.
+Future<void> editScheduleSettings(BuildContext context, Schedule s) async {
+  final r = await showDialog<ScheduleSettings>(
+    context: context,
+    builder: (_) => ScheduleDialog(existing: s),
+  );
+  if (r != null) {
+    s.name = r.name;
+    s.emoji = r.emoji;
+    s.days = r.days;
+    store.changed();
+  }
+}
+
+/// Opens the dialog for a new schedule, creates it, then opens the editor.
+Future<void> createScheduleFlow(BuildContext context,
+    {Set<int>? days}) async {
+  final r = await showDialog<ScheduleSettings>(
+    context: context,
+    builder: (_) => ScheduleDialog(presetDays: days),
+  );
+  if (r == null) return;
+  final s = Schedule(newId(), r.name, r.emoji, r.days, []);
+  store.schedules.add(s);
+  store.changed();
+  if (context.mounted) {
+    Navigator.push(
+        context, MaterialPageRoute(builder: (_) => EditPage(scheduleId: s.id)));
+  }
+}
+
+// =====================================================================
+//  ENTRY PAGE (home.dart opens this): shows TODAY's schedule at once
+// =====================================================================
+
+class SchedulesPage extends StatefulWidget {
   const SchedulesPage({super.key});
+
+  @override
+  State<SchedulesPage> createState() => _SchedulesPageState();
+}
+
+class _SchedulesPageState extends State<SchedulesPage> {
+  Timer? ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    // re-check once a minute so it switches over when the day changes
+    ticker = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    ticker?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<void>(
+      future: store.ensureLoaded(),
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return const Scaffold(
+            body: CuteBackground(
+              child: Center(child: Text('🌈', style: TextStyle(fontSize: 64))),
+            ),
+          );
+        }
+        return AnimatedBuilder(
+          animation: store,
+          builder: (context, _) {
+            final t = todaySchedule();
+            if (t == null) return const NoScheduleToday();
+            return ViewPage(key: ValueKey(t.id), scheduleId: t.id);
+          },
+        );
+      },
+    );
+  }
+}
+
+class NoScheduleToday extends StatelessWidget {
+  const NoScheduleToday({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final wd = DateTime.now().weekday;
+    final day = weekdayNames[wd - 1];
+
+    return Scaffold(
+      body: CuteBackground(
+        child: SafeArea(
+          child: Column(
+            children: [
+              CuteHeader(
+                title: '🌈 Daily routine',
+                subtitle: day,
+                back: true,
+              ),
+              Expanded(
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(28),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('🧸', style: TextStyle(fontSize: 72)),
+                        const SizedBox(height: 12),
+                        Text('No schedule for $day yet',
+                            textAlign: TextAlign.center,
+                            style: cute(22, w: FontWeight.w900)),
+                        const SizedBox(height: 6),
+                        Text('Make one for today, or open another schedule.',
+                            textAlign: TextAlign.center,
+                            style: cute(14,
+                                w: FontWeight.w600, color: mutedInk)),
+                        const SizedBox(height: 22),
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: pinkMain,
+                            foregroundColor: Colors.white,
+                            shape: const StadiumBorder(),
+                            minimumSize: const Size(240, 50),
+                          ),
+                          onPressed: () =>
+                              createScheduleFlow(context, days: {wd}),
+                          child: Text('Make a schedule for $day',
+                              style: cute(15, color: Colors.white)),
+                        ),
+                        const SizedBox(height: 10),
+                        OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: ink,
+                            side: const BorderSide(color: pinkMain, width: 2),
+                            shape: const StadiumBorder(),
+                            minimumSize: const Size(240, 50),
+                          ),
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const ScheduleListPage()),
+                          ),
+                          child:
+                          Text('See all schedules', style: cute(15)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// =====================================================================
+//  LIST OF ALL SCHEDULES
+// =====================================================================
+
+class ScheduleListPage extends StatelessWidget {
+  const ScheduleListPage({super.key});
 
   static const tileColors = [
     Color(0xFFFFE0F0),
@@ -778,39 +1318,29 @@ class SchedulesPage extends StatelessWidget {
     Color(0xFFFFF0C8),
     Color(0xFFEBDDFF),
   ];
-  static const tileEmojis = ['🌈', '🦄', '🚀', '🐻', '🐥', '🌸'];
-
-  Future<void> _create(BuildContext context) async {
-    final name = await askText(context, 'New schedule', '');
-    if (name == null || name.isEmpty) return;
-    final s = Schedule(newId(), name, []);
-    store.schedules.add(s);
-    store.changed();
-    if (context.mounted) {
-      Navigator.push(context,
-          MaterialPageRoute(builder: (_) => EditPage(scheduleId: s.id)));
-    }
-  }
 
   Future<void> _menu(BuildContext context, String v, Schedule s) async {
-    if (v == 'rename') {
-      final r = await askText(context, 'Rename schedule', s.name);
-      if (r != null && r.isNotEmpty) {
-        s.name = r;
-        store.changed();
-      }
+    if (v == 'use') {
+      store.setTodayOverride(s.id);
+      if (context.mounted) showToast(context, 'Using "${s.name}" for today ⭐');
+    } else if (v == 'unuse') {
+      store.setTodayOverride(null);
+      if (context.mounted) showToast(context, 'Back to the automatic schedule');
+    } else if (v == 'settings') {
+      await editScheduleSettings(context, s);
     } else if (v == 'copy') {
       final copy = Schedule(
         newId(),
         '${s.name} copy',
+        s.emoji,
+        Set<int>.from(s.days),
         s.entries.map((e) => Entry(newId(), e.hour, e.actionId)).toList(),
       );
       store.schedules.insert(store.schedules.indexOf(s) + 1, copy);
       store.changed();
     } else if (v == 'delete') {
       if (await confirm(context, 'Delete "${s.name}"?', 'Delete')) {
-        store.schedules.remove(s);
-        store.changed();
+        store.deleteSchedule(s);
       }
     }
   }
@@ -822,7 +1352,7 @@ class SchedulesPage extends StatelessWidget {
       builder: (context, _) {
         return Scaffold(
           floatingActionButton: FloatingActionButton.extended(
-            onPressed: () => _create(context),
+            onPressed: () => createScheduleFlow(context),
             backgroundColor: pinkMain,
             foregroundColor: Colors.white,
             shape: const StadiumBorder(),
@@ -835,7 +1365,7 @@ class SchedulesPage extends StatelessWidget {
                 children: [
                   const CuteHeader(
                     title: '🌈 My Schedules',
-                    subtitle: 'Pick a day to start!',
+                    subtitle: 'Tap one to open it',
                     back: true,
                   ),
                   Expanded(
@@ -859,6 +1389,7 @@ class SchedulesPage extends StatelessWidget {
                       itemCount: store.schedules.length,
                       itemBuilder: (context, i) {
                         final s = store.schedules[i];
+                        final isToday = isTodaysPick(s);
                         return GestureDetector(
                           onTap: () => Navigator.push(
                             context,
@@ -880,17 +1411,45 @@ class SchedulesPage extends StatelessWidget {
                             ),
                             child: Row(
                               children: [
-                                Container(
-                                  width: 60,
-                                  height: 60,
-                                  alignment: Alignment.center,
-                                  decoration: const BoxDecoration(
-                                    color: Colors.white,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Text(
-                                    tileEmojis[i % tileEmojis.length],
-                                    style: const TextStyle(fontSize: 30),
+                                // tap the picture to change it
+                                GestureDetector(
+                                  onTap: () =>
+                                      editScheduleSettings(context, s),
+                                  child: Stack(
+                                    clipBehavior: Clip.none,
+                                    children: [
+                                      Container(
+                                        width: 60,
+                                        height: 60,
+                                        alignment: Alignment.center,
+                                        decoration: const BoxDecoration(
+                                          color: Colors.white,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: Text(s.emoji,
+                                            style: const TextStyle(
+                                                fontSize: 30)),
+                                      ),
+                                      Positioned(
+                                        right: -2,
+                                        bottom: -2,
+                                        child: Container(
+                                          width: 22,
+                                          height: 22,
+                                          decoration: BoxDecoration(
+                                            color: pinkSoft,
+                                            shape: BoxShape.circle,
+                                            border: Border.all(
+                                                color: Colors.white,
+                                                width: 2),
+                                          ),
+                                          child: const Icon(
+                                              Icons.edit_rounded,
+                                              size: 12,
+                                              color: ink),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                                 const SizedBox(width: 14),
@@ -899,13 +1458,42 @@ class SchedulesPage extends StatelessWidget {
                                     crossAxisAlignment:
                                     CrossAxisAlignment.start,
                                     children: [
-                                      Text(s.name,
+                                      Row(
+                                        children: [
+                                          Flexible(
+                                            child: Text(s.name,
+                                                maxLines: 1,
+                                                overflow:
+                                                TextOverflow.ellipsis,
+                                                style: cute(21,
+                                                    w: FontWeight.w900)),
+                                          ),
+                                          if (isToday) ...[
+                                            const SizedBox(width: 6),
+                                            Container(
+                                              padding: const EdgeInsets
+                                                  .symmetric(
+                                                  horizontal: 7,
+                                                  vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: const Color(
+                                                    0xFFFFD04D),
+                                                borderRadius:
+                                                BorderRadius.circular(
+                                                    10),
+                                              ),
+                                              child: Text('TODAY',
+                                                  style: cute(9,
+                                                      w: FontWeight
+                                                          .w900)),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                      Text(
+                                          '${daysLabel(s.days)} · ${s.entries.length} things',
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: cute(21,
-                                              w: FontWeight.w900)),
-                                      Text(
-                                          '${s.entries.length} things to do',
                                           style: cute(13,
                                               w: FontWeight.w600,
                                               color: mutedInk)),
@@ -927,14 +1515,25 @@ class SchedulesPage extends StatelessWidget {
                                       Icons.more_vert_rounded,
                                       color: ink),
                                   onSelected: (v) => _menu(context, v, s),
-                                  itemBuilder: (_) => const [
-                                    PopupMenuItem(
-                                        value: 'rename',
-                                        child: Text('Rename')),
-                                    PopupMenuItem(
+                                  itemBuilder: (_) => [
+                                    if (store.overrideToday?.id == s.id)
+                                      const PopupMenuItem(
+                                          value: 'unuse',
+                                          child: Text(
+                                              'Stop using for today'))
+                                    else if (!isToday)
+                                      const PopupMenuItem(
+                                          value: 'use',
+                                          child:
+                                          Text('⭐ Use for today')),
+                                    const PopupMenuItem(
+                                        value: 'settings',
+                                        child: Text(
+                                            'Name, picture & days')),
+                                    const PopupMenuItem(
                                         value: 'copy',
                                         child: Text('Duplicate')),
-                                    PopupMenuItem(
+                                    const PopupMenuItem(
                                         value: 'delete',
                                         child: Text('Delete')),
                                   ],
@@ -976,6 +1575,7 @@ class EditPage extends StatefulWidget {
 class _EditPageState extends State<EditPage> {
   late String catId;
   String? selectedActionId;
+  String? draggingEntryId;
 
   // drag + auto-scroll
   final ScrollController scroll = ScrollController();
@@ -1003,18 +1603,21 @@ class _EditPageState extends State<EditPage> {
     super.dispose();
   }
 
-  // ----- drag helpers -----
-
-  void _startDrag() {
+  void _beginDrag({String? entryId, String? selectAction}) {
+    setState(() {
+      draggingEntryId = entryId;
+      if (selectAction != null) selectedActionId = selectAction;
+    });
     scrollTimer?.cancel();
     scrollTimer = Timer.periodic(
         const Duration(milliseconds: 16), (_) => _autoScroll());
   }
 
-  void _stopDrag() {
+  void _endDrag() {
     scrollTimer?.cancel();
     scrollTimer = null;
     dragPos = null;
+    if (mounted) setState(() => draggingEntryId = null);
   }
 
   /// Scrolls the table when the finger is near its top or bottom edge.
@@ -1043,13 +1646,8 @@ class _EditPageState extends State<EditPage> {
     if (target != scroll.offset) scroll.jumpTo(target);
   }
 
-  /// Panel cards (fromPanel) start dragging as soon as you drag DOWN, so
-  /// swiping sideways still scrolls the panel. Cards already in the table
-  /// use press & hold, so swiping up/down still scrolls the table.
-  Widget _dragWrap(Widget card, DragPayload payload, ActionItem a,
-      Category cat, double w, double h,
-      {bool fromPanel = false}) {
-    final feedback = Material(
+  Widget _feedback(ActionItem a, Category cat, double w, double h) {
+    return Material(
       type: MaterialType.transparency,
       child: Transform.scale(
         scale: 1.1,
@@ -1062,37 +1660,63 @@ class _EditPageState extends State<EditPage> {
         ),
       ),
     );
-    final dimmed = Opacity(opacity: 0.3, child: card);
+  }
 
-    void started() {
-      if (fromPanel) setState(() => selectedActionId = a.id);
-      _startDrag();
-    }
-
-    if (fromPanel) {
-      return Draggable<DragPayload>(
-        data: payload,
-        affinity: Axis.vertical,
-        dragAnchorStrategy: _anchorAbove,
-        feedback: feedback,
-        childWhenDragging: dimmed,
-        onDragStarted: started,
-        onDragUpdate: (d) => dragPos = d.globalPosition,
-        onDragEnd: (_) => _stopDrag(),
-        child: card,
-      );
-    }
-
-    return LongPressDraggable<DragPayload>(
-      data: payload,
-      delay: const Duration(milliseconds: 200),
+  /// Panel cards start dragging as soon as you drag DOWN, so swiping
+  /// sideways still scrolls the panel.
+  Widget _panelDrag(Widget card, ActionItem a, Category cat) {
+    return Draggable<DragPayload>(
+      data: DragPayload.action(a.id),
+      affinity: Axis.vertical,
       dragAnchorStrategy: _anchorAbove,
-      feedback: feedback,
-      childWhenDragging: dimmed,
-      onDragStarted: started,
+      feedback: _feedback(a, cat, 80, 102),
+      childWhenDragging: Opacity(opacity: 0.3, child: card),
+      onDragStarted: () => _beginDrag(selectAction: a.id),
       onDragUpdate: (d) => dragPos = d.globalPosition,
-      onDragEnd: (_) => _stopDrag(),
+      onDragEnd: (_) => _endDrag(),
       child: card,
+    );
+  }
+
+  /// Cards already in the table: press & hold the card, then drag.
+  Widget _entryDrag(Entry e, Widget card) {
+    final a = store.actionOf(e.actionId);
+    if (a == null) return card;
+    return LongPressDraggable<DragPayload>(
+      data: DragPayload.entry(e.id),
+      delay: const Duration(milliseconds: 150),
+      dragAnchorStrategy: _anchorAbove,
+      feedback: _feedback(a, store.catOf(a.categoryId), 84, 104),
+      childWhenDragging: card,
+      onDragStarted: () => _beginDrag(entryId: e.id),
+      onDragUpdate: (d) => dragPos = d.globalPosition,
+      onDragEnd: (_) => _endDrag(),
+      child: card,
+    );
+  }
+
+  /// The little grip on a placed card: drag it right away, no holding.
+  Widget? _entryHandle(Entry e) {
+    final a = store.actionOf(e.actionId);
+    if (a == null) return null;
+    final grip = Container(
+      width: 28,
+      height: 28,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        shape: BoxShape.circle,
+        boxShadow: softShadow,
+      ),
+      child: const Icon(Icons.drag_indicator_rounded, size: 18, color: ink),
+    );
+    return Draggable<DragPayload>(
+      data: DragPayload.entry(e.id),
+      dragAnchorStrategy: _anchorAbove,
+      feedback: _feedback(a, store.catOf(a.categoryId), 84, 104),
+      onDragStarted: () => _beginDrag(entryId: e.id),
+      onDragUpdate: (d) => dragPos = d.globalPosition,
+      onDragEnd: (_) => _endDrag(),
+      child: grip,
     );
   }
 
@@ -1114,8 +1738,6 @@ class _EditPageState extends State<EditPage> {
       store.changed();
     }
   }
-
-  // ----- tap fallback -----
 
   void _place(Schedule s, int hour) {
     final a =
@@ -1269,7 +1891,7 @@ class _EditPageState extends State<EditPage> {
                 for (final a in acts)
                   Padding(
                     padding: const EdgeInsets.only(right: 10, bottom: 4),
-                    child: _dragWrap(
+                    child: _panelDrag(
                       ActionCard(
                         action: a,
                         category: cat,
@@ -1278,12 +1900,8 @@ class _EditPageState extends State<EditPage> {
                         selected: a.id == selectedActionId,
                         onTap: () => setState(() => selectedActionId = a.id),
                       ),
-                      DragPayload.action(a.id),
                       a,
                       cat,
-                      80,
-                      102,
-                      fromPanel: true,
                     ),
                   ),
                 GestureDetector(
@@ -1334,21 +1952,14 @@ class _EditPageState extends State<EditPage> {
               child: Column(
                 children: [
                   CuteHeader(
-                    title: s.name,
-                    subtitle: 'Edit mode ✏️',
+                    title: '${s.emoji} ${s.name}',
+                    subtitle: 'Edit mode ✏️ · ${daysLabel(s.days)}',
                     back: true,
                     actions: [
                       RoundBtn(
-                        icon: Icons.edit_rounded,
-                        tooltip: 'Rename',
-                        onTap: () async {
-                          final r =
-                          await askText(context, 'Rename schedule', s.name);
-                          if (r != null && r.isNotEmpty) {
-                            s.name = r;
-                            store.changed();
-                          }
-                        },
+                        icon: Icons.tune_rounded,
+                        tooltip: 'Name, picture & days',
+                        onTap: () => editScheduleSettings(context, s),
                       ),
                       RoundBtn(
                         icon: Icons.visibility_rounded,
@@ -1369,24 +1980,15 @@ class _EditPageState extends State<EditPage> {
                       viewKey: viewKey,
                       schedule: s,
                       editable: true,
+                      draggingEntryId: draggingEntryId,
                       addColor: selected == null
                           ? null
                           : store.catOf(selected.categoryId).fill,
                       onAdd: (h) => _place(s, h),
                       onRemove: (e) => _remove(s, e),
                       onDrop: (h, p) => _drop(s, h, p),
-                      wrapCard: (e, card) {
-                        final a = store.actionOf(e.actionId);
-                        if (a == null) return card;
-                        return _dragWrap(
-                          card,
-                          DragPayload.entry(e.id),
-                          a,
-                          store.catOf(a.categoryId),
-                          84,
-                          104,
-                        );
-                      },
+                      wrapCard: _entryDrag,
+                      handleBuilder: _entryHandle,
                     ),
                   ),
                 ],
@@ -1574,6 +2176,50 @@ class _ViewPageState extends State<ViewPage> {
     super.dispose();
   }
 
+  /// Shown when this schedule is not the one used today, or was picked by hand.
+  Widget _todayBar(Schedule sch, bool isChosen) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+      child: isChosen
+          ? Container(
+        padding: const EdgeInsets.fromLTRB(14, 2, 6, 2),
+        decoration: BoxDecoration(
+          color: sunSoft,
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: softShadow,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text('⭐ Chosen for today', style: cute(14)),
+            ),
+            TextButton(
+              onPressed: () {
+                store.setTodayOverride(null);
+                showToast(context, 'Back to the automatic schedule');
+              },
+              child: Text('Undo', style: cute(14, color: pinkMain)),
+            ),
+          ],
+        ),
+      )
+          : FilledButton(
+        style: FilledButton.styleFrom(
+          backgroundColor: pinkMain,
+          foregroundColor: Colors.white,
+          shape: const StadiumBorder(),
+          minimumSize: const Size.fromHeight(44),
+        ),
+        onPressed: () {
+          store.setTodayOverride(sch.id);
+          showToast(context, 'Using "${sch.name}" for today ⭐');
+        },
+        child: Text('⭐ Use this schedule for today',
+            style: cute(15, color: Colors.white)),
+      ),
+    );
+  }
+
   Widget _chip(String label, Color c) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
     decoration: BoxDecoration(
@@ -1706,7 +2352,10 @@ class _ViewPageState extends State<ViewPage> {
             .where((e) =>
         !done.contains(e.id) && store.actionOf(e.actionId) != null)
             .toList();
-        final hour = DateTime.now().hour;
+        final nowDate = DateTime.now();
+        final hour = nowDate.hour;
+        final isPick = todaySchedule()?.id == sch.id;
+        final isChosen = store.overrideToday?.id == sch.id;
 
         Entry? now;
         Entry? next;
@@ -1732,37 +2381,71 @@ class _ViewPageState extends State<ViewPage> {
               child: Column(
                 children: [
                   CuteHeader(
-                    title: sch.name,
-                    subtitle: weekdayNames[DateTime.now().weekday - 1],
+                    title: '${sch.emoji} ${sch.name}',
+                    subtitle: isPick
+                        ? 'Today · ${weekdayNames[nowDate.weekday - 1]}'
+                        : daysLabel(sch.days),
                     back: true,
                     actions: [
                       RoundBtn(
-                        icon: showIfThen
-                            ? Icons.visibility_rounded
-                            : Icons.visibility_off_rounded,
-                        tooltip: 'Show / hide First & Then',
-                        color: showIfThen ? pinkSoft : Colors.white,
-                        onTap: () => setState(() => showIfThen = !showIfThen),
-                      ),
-                      RoundBtn(
-                        icon: Icons.restart_alt_rounded,
-                        tooltip: 'Start over',
-                        onTap: () => setState(() {
-                          done.clear();
-                          manualId = null;
-                        }),
+                        icon: Icons.apps_rounded,
+                        tooltip: 'All schedules',
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const ScheduleListPage()),
+                        ),
                       ),
                       RoundBtn(
                         icon: Icons.edit_rounded,
-                        tooltip: 'Edit',
+                        tooltip: 'Edit this schedule',
+                        color: pinkSoft,
                         onTap: () => Navigator.push(
                           context,
                           MaterialPageRoute(
                               builder: (_) => EditPage(scheduleId: sch.id)),
                         ),
                       ),
+                      PopupMenuButton<String>(
+                        tooltip: 'More',
+                        padding: EdgeInsets.zero,
+                        onSelected: (v) {
+                          if (v == 'ifthen') {
+                            setState(() => showIfThen = !showIfThen);
+                          } else if (v == 'reset') {
+                            setState(() {
+                              done.clear();
+                              manualId = null;
+                            });
+                          }
+                        },
+                        itemBuilder: (_) => [
+                          PopupMenuItem(
+                            value: 'ifthen',
+                            child: Text(showIfThen
+                                ? 'Hide First & Then'
+                                : 'Show First & Then'),
+                          ),
+                          const PopupMenuItem(
+                            value: 'reset',
+                            child: Text('Start over'),
+                          ),
+                        ],
+                        child: Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            boxShadow: softShadow,
+                          ),
+                          child: const Icon(Icons.more_horiz_rounded,
+                              color: ink, size: 22),
+                        ),
+                      ),
                     ],
                   ),
+                  if (!isPick || isChosen) _todayBar(sch, isChosen),
                   if (showIfThen) _ifThen(now, next, pending.isEmpty),
                   Expanded(
                     child: ScheduleTable(
