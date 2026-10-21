@@ -93,6 +93,10 @@ flutter:
     - assets/images/croco_bg.png
     - assets/images/fish_bg.png
     - assets/images/lion_bg.png
+    - assets/images/lion_extended.png
+    - assets/images/fish_extended.png
+    - assets/images/croco_extended.png
+    - assets/images/abc_extended.png
 
 
   # The following line ensures that the Material Icons font is
