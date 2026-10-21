@@ -79,6 +79,17 @@ flutter:
     - assets/images/girl.png
     - assets/images/emotion_icon.png
     - assets/images/flowerkids.png
+    - assets/images/blackgirl.png
+    - assets/images/blackboy.png
+    - assets/images/browngirl.png
+    - assets/images/brownboy.png
+    - assets/images/whitegirl.png
+    - assets/images/whiteboy.png
+    - assets/images/cat.png
+    - assets/images/dinosaur.png
+    - assets/images/seahorse.png
+    - assets/images/sheep.png
+
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
