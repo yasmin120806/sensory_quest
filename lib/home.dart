@@ -20,7 +20,7 @@ class Homepage extends StatefulWidget {
 
 class _HomepageState extends State<Homepage> {
   final PageController _pageController = PageController();
-  String _profileName = 'Set up profile';
+  String _profileName = '';
   String? _profilePicture;
   int? _profileAge;
   Color _profileBorderColor = const Color(0xFF8275F5);
@@ -76,7 +76,7 @@ class _HomepageState extends State<Homepage> {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     setState(() {
-      _profileName = prefs.getString('profile_name') ?? 'Set up profile';
+      _profileName = prefs.getString('profile_name')?.trim() ?? '';
       _profilePicture = prefs.getString('profile_picture');
       _profileAge = prefs.getInt('profile_age');
       _profileBorderColor = Color(
@@ -232,19 +232,18 @@ class _HomepageState extends State<Homepage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (_profileName != 'Set up profile' &&
-                              _profileName.trim().isNotEmpty) ...[
-                            Text(
-                              '${_greetings[_greetingIndex]} ${_greetingEmojis[_greetingIndex]}',
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Color(0xFF263238),
-                                fontSize: 14,
-                                fontWeight: FontWeight.w800,
-                              ),
+                          Text(
+                            _profileName.isEmpty
+                                ? 'Update profile'
+                                : '${_greetings[_greetingIndex]} $_profileName ${_greetingEmojis[_greetingIndex]}',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Color(0xFF263238),
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
                             ),
-                          ],
+                          ),
                         ],
                       ),
                     ),

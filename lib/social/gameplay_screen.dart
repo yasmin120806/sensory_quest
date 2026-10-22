@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'data.dart';
+import 'social_progress.dart';
 
 class SituationGameplayScreen extends StatefulWidget {
   final Situation situation;
@@ -98,7 +99,9 @@ class _SituationGameplayScreenState extends State<SituationGameplayScreen> {
     }
   }
 
-  void _showSuccessDialog() {
+  Future<void> _showSuccessDialog() async {
+    await SocialProgress.markCompleted(widget.situation.id);
+    if (!mounted) return;
     showDialog(
       context: context,
       barrierDismissible: false,
