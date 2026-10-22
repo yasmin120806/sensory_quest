@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'schedule/schdule.dart';
+import 'social/data.dart';
+import 'social/social_progress.dart';
+
 class UserProfilePage extends StatefulWidget {
   const UserProfilePage({super.key});
 
@@ -45,6 +49,13 @@ class _UserProfilePageState extends State<UserProfilePage> {
   int? _age;
   bool _detailsLocked = false;
   bool _loading = true;
+  int _abcCompleted = 0;
+  int _hijaiyyahCompleted = 0;
+  int _scenariosCompleted = 0;
+  String _routineSubtitle = 'No schedule for today';
+  String _routineDetail = 'Not set';
+  String _routineProgressText = 'Add a schedule to see the current action';
+  double _routineProgress = 0;
 
   @override
   void initState() {
@@ -54,6 +65,25 @@ class _UserProfilePageState extends State<UserProfilePage> {
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
+    await store.ensureLoaded();
+    final completedScenarioIds = await SocialProgress.loadCompletedIds();
+    final abcCompleted = (prefs.getStringList('draw_abc_completed') ?? const [])
+        .map(int.tryParse)
+        .whereType<int>()
+        .where((index) => index >= 0 && index < 26)
+        .toSet()
+        .length;
+    final hijaiyyahCompleted =
+        (prefs.getStringList('draw_hijaiyyah_completed') ?? const [])
+            .map(int.tryParse)
+            .whereType<int>()
+            .where((index) => index >= 0 && index < 29)
+            .toSet()
+            .length;
+    final validScenarioIds = fullGameSituations.map((s) => s.id).toSet();
+    final scenariosCompleted =
+        completedScenarioIds.intersection(validScenarioIds).length;
+    final routine = _currentRoutineProgress();
     if (!mounted) return;
     setState(() {
       _name = prefs.getString('profile_name') ?? '';
@@ -64,10 +94,49 @@ class _UserProfilePageState extends State<UserProfilePage> {
         prefs.getInt('profile_picture_border_color') ?? 0xFF8275F5,
       );
       _detailsLocked = prefs.getBool('profile_details_locked') ?? false;
+      _abcCompleted = abcCompleted;
+      _hijaiyyahCompleted = hijaiyyahCompleted;
+      _scenariosCompleted = scenariosCompleted;
+      _routineSubtitle = routine.subtitle;
+      _routineDetail = routine.detail;
+      _routineProgressText = routine.progressText;
+      _routineProgress = routine.progress;
       _nameController.text = _name;
       _emailController.text = _email;
       _loading = false;
     });
+  }
+
+  _RoutineProgress _currentRoutineProgress() {
+    final schedule = todaySchedule();
+    if (schedule == null) return const _RoutineProgress.empty();
+
+    final entries = sortedEntries(schedule)
+        .where((entry) => store.actionOf(entry.actionId) != null)
+        .toList();
+    if (entries.isEmpty) {
+      return _RoutineProgress(
+        subtitle: 'Current schedule: ${schedule.name}',
+        detail: 'No actions',
+        progressText: 'This schedule does not have any actions yet',
+        progress: 0,
+      );
+    }
+
+    final hour = DateTime.now().hour;
+    final currentIndex = entries.lastIndexWhere((entry) => entry.hour <= hour);
+    final displayIndex = currentIndex < 0 ? 0 : currentIndex;
+    final entry = entries[displayIndex];
+    final action = store.actionOf(entry.actionId)!;
+    final isUpcoming = currentIndex < 0;
+
+    return _RoutineProgress(
+      subtitle: 'Current schedule: ${schedule.name}',
+      detail: action.name,
+      progressText:
+          '${isUpcoming ? 'Next' : 'Current'} action • ${hourText(entry.hour)}',
+      progress: isUpcoming ? 0 : (displayIndex + 1) / entries.length,
+    );
   }
 
   Future<void> _saveDetails() async {
@@ -219,10 +288,10 @@ class _UserProfilePageState extends State<UserProfilePage> {
               const SizedBox(height: 10),
               _progressCard(
                 title: 'My routine',
-                subtitle: 'Current schedule',
-                detail: 'Lunch time',
-                progress: .55,
-                progressText: 'Next: Lunch • 12:00 PM',
+                subtitle: _routineSubtitle,
+                detail: _routineDetail,
+                progress: _routineProgress,
+                progressText: _routineProgressText,
                 color: const Color(0xFF29B6F6),
                 icon: Icons.schedule_rounded,
                 backgroundAsset: 'assets/images/fish_extended.png',
@@ -231,9 +300,9 @@ class _UserProfilePageState extends State<UserProfilePage> {
               _progressCard(
                 title: 'ABC letters',
                 subtitle: 'Letters practised',
-                detail: '5 / 26',
-                progress: 5 / 26,
-                progressText: 'Keep going, you’re doing great!',
+                detail: '$_abcCompleted / 26',
+                progress: _abcCompleted / 26,
+                progressText: '$_abcCompleted letters completed',
                 color: const Color(0xFFFFD54F),
                 icon: Icons.abc_rounded,
                 backgroundAsset: 'assets/images/abc_extended.png',
@@ -242,9 +311,9 @@ class _UserProfilePageState extends State<UserProfilePage> {
               _progressCard(
                 title: 'Hijaiyyah letters',
                 subtitle: 'Letters practised',
-                detail: '5 / 29',
-                progress: 5 / 29,
-                progressText: 'A little practice every day 🌟',
+                detail: '$_hijaiyyahCompleted / 29',
+                progress: _hijaiyyahCompleted / 29,
+                progressText: '$_hijaiyyahCompleted letters completed',
                 color: const Color(0xFFB2FF59),
                 icon: Icons.menu_book_rounded,
                 backgroundAsset: 'assets/images/croco_extended.png',
@@ -253,15 +322,17 @@ class _UserProfilePageState extends State<UserProfilePage> {
               _progressCard(
                 title: 'Scenarios',
                 subtitle: 'Scenarios completed',
-                detail: '3 / 10',
-                progress: .3,
-                progressText: '3 scenarios completed so far',
+                detail:
+                    '$_scenariosCompleted / ${fullGameSituations.length}',
+                progress: fullGameSituations.isEmpty
+                    ? 0
+                    : _scenariosCompleted / fullGameSituations.length,
+                progressText:
+                    '$_scenariosCompleted ${_scenariosCompleted == 1 ? 'scenario' : 'scenarios'} completed so far',
                 color: const Color(0xFFCE93D8),
                 icon: Icons.emoji_people_rounded,
                 backgroundAsset: 'assets/images/lion_extended.png',
               ),
-              const SizedBox(height: 12),
-              const Text('Progress numbers are sample data for now.', style: TextStyle(fontSize: 12, color: Colors.blueGrey), textAlign: TextAlign.center),
             ],
           ),
         ),
@@ -448,9 +519,11 @@ class _UserProfilePageState extends State<UserProfilePage> {
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black.withValues(alpha: 0.30),
       builder: (dialogContext) {
-        return SafeArea(
-          top: false,
-          child: Container(
+        return StatefulBuilder(
+          builder: (sheetContext, setSheetState) {
+            return SafeArea(
+              top: false,
+              child: Container(
             height: MediaQuery.of(dialogContext).size.height * 0.70,
             padding: const EdgeInsets.fromLTRB(22, 10, 22, 20),
             decoration: const BoxDecoration(
@@ -496,7 +569,10 @@ class _UserProfilePageState extends State<UserProfilePage> {
                     final selectedColor = color.toARGB32() ==
                         _pictureBorderColor.toARGB32();
                     return GestureDetector(
-                      onTap: () => _chooseBorderColor(color),
+                      onTap: () {
+                        setSheetState(() => _pictureBorderColor = color);
+                        _chooseBorderColor(color);
+                      },
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 150),
                         width: 28,
@@ -598,7 +674,9 @@ class _UserProfilePageState extends State<UserProfilePage> {
                 ),
               ],
             ),
-          ),
+              ),
+            );
+          },
         );
       },
     );
@@ -608,4 +686,24 @@ class _UserProfilePageState extends State<UserProfilePage> {
     final file = asset.split('/').last.replaceAll('.png', '');
     return file[0].toUpperCase() + file.substring(1);
   }
+}
+
+class _RoutineProgress {
+  final String subtitle;
+  final String detail;
+  final String progressText;
+  final double progress;
+
+  const _RoutineProgress({
+    required this.subtitle,
+    required this.detail,
+    required this.progressText,
+    required this.progress,
+  });
+
+  const _RoutineProgress.empty()
+      : subtitle = 'No schedule for today',
+        detail = 'Not set',
+        progressText = 'Add a schedule to see the current action',
+        progress = 0;
 }
