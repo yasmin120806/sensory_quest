@@ -1884,6 +1884,20 @@ class GardenPainter extends CustomPainter {
                 ..color = _alpha(kOut, al));
           canvas.drawCircle(Offset(px, py - 34), 6, Paint()..color = _alpha(Colors.white, al));
         }
+        for (final pd in e.ponds) {
+          final q = pr.pt(V3(pd.x, 0, pd.z));
+          if (q != null) {
+            canvas.drawCircle(q, 16, Paint()..color = _alpha(const Color(0xFF9ED3F0), al));
+            canvas.drawCircle(q, 16, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = _alpha(kOut, al));
+          }
+        }
+        for (final an in e.animals) {
+          final q = pr.pt(V3(an.x, 0, an.z));
+          if (q != null) {
+            canvas.drawCircle(q, 12, Paint()..color = _alpha(an.kind == 0 ? const Color(0xFFF5B27A) : const Color(0xFF8CC08A), al));
+            canvas.drawCircle(q, 12, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = _alpha(kOut, al));
+          }
+        }
       }
     }
   }
@@ -2675,6 +2689,9 @@ class _FlowerGameScreenState extends State<FlowerGameScreen> with SingleTickerPr
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         for (var i = 0; i < 5; i++) row(kTypes[i].dot, '${kTypes[i].name}: ${left[i]} left'),
         row(const Color(0xFFF28DB2), 'Pin: you'),
+        row(const Color(0xFFF5B27A), 'Cat'),
+        row(const Color(0xFF8CC08A), 'Dinosaur'),
+        row(const Color(0xFF9ED3F0), 'Fish Pond'),
       ]),
     );
   }
