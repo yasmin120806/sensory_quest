@@ -3,7 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:math';
 import 'user_profile.dart';
 import 'package:sensory_quest/modules/emotion_quest_screen.dart';
-import 'package:sensory_quest/modules/flower_game_screen.dart';
+import 'package:sensory_quest/flower_garden.dart';
 import 'package:sensory_quest/screen/draw_abc_screen.dart';
 
 import 'social/socialchoices.dart';
